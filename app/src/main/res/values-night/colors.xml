@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="page">#0B0B11</color>
+    <color name="glass_surface">#8C15181F</color>
+    <color name="glass_strong">#CC12141B</color>
+    <color name="glass_stroke">#26FFFFFF</color>
+    <color name="text_primary">#ECECF1</color>
+    <color name="text_secondary">#9EA0AC</color>
+    <color name="text_checked">#55555F</color>
+    <color name="accent">#8E7BFF</color>
+    <color name="accent_soft">#4D8E7BFF</color>
+    <color name="danger">#FF5C6C</color>
+    <color name="check_off_fill">#6612161C</color>
+    <color name="check_off_stroke">#26FFFFFF</color>
+    <color name="blob_1">#4D7C5CFF</color>
+    <color name="blob_2">#404CC9F0</color>
+    <color name="blob_3">#2BF72585</color>
+    <color name="ic_launcher_background">#0B0B11</color>
+</resources>

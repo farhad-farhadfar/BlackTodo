@@ -2,9 +2,27 @@
 <resources>
     <string name="app_name">Black Todo</string>
     <string name="empty">Nothing here yet. Tap + to add your first task.</string>
+    <string name="empty_active">Nothing active — everything is done.</string>
+    <string name="empty_done">Nothing done yet.</string>
     <string name="new_task">New task</string>
+    <string name="edit_task">Edit task</string>
     <string name="task_hint">What needs doing?</string>
     <string name="add">Add</string>
+    <string name="save">Save</string>
+    <string name="reminder">Reminder</string>
+    <string name="no_reminder">None</string>
     <string name="task_description">Toggle done</string>
     <string name="delete_description">Delete task</string>
+    <string name="theme_description">Switch theme (long-press: follow system)</string>
+    <string name="undo">Undo</string>
+    <string name="deleted">Task deleted</string>
+    <string name="done_of">%1$d of %2$d done</string>
+    <string name="filter_all">All</string>
+    <string name="filter_active">Active</string>
+    <string name="filter_done">Done</string>
+    <string name="notif_channel">Reminders</string>
+    <string name="notif_channel_desc">Notifications for task reminders</string>
+    <string name="notif_title">Task reminder</string>
+    <string name="notif_denied">Notifications are off — the reminder is saved but silent.</string>
+    <string name="exact_alarm_hint">For exact timing, allow "Alarms &amp; reminders" for Black Todo in system settings.</string>
 </resources>

@@ -1,14 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="page">#0E0E11</color>
-    <color name="surface">#15151A</color>
-    <color name="surfaceHighlight">#262630</color>
-    <color name="surfaceShadow">#040406</color>
-    <color name="textPrimary">#E8E8EE</color>
-    <color name="textSecondary">#8A8A96</color>
-    <color name="textChecked">#55555F</color>
-    <color name="accent">#7C5CFF</color>
-    <color name="accentSoft">#2B2440</color>
-    <color name="danger">#FF5C6C</color>
-    <color name="ic_launcher_background">#0E0E11</color>
+    <color name="page">#F3F4F8</color>
+    <color name="glass_surface">#B3FFFFFF</color>
+    <color name="glass_strong">#D9FFFFFF</color>
+    <color name="glass_stroke">#66FFFFFF</color>
+    <color name="text_primary">#17181F</color>
+    <color name="text_secondary">#6E7180</color>
+    <color name="text_checked">#B4B7C2</color>
+    <color name="accent">#6B4EFF</color>
+    <color name="accent_soft">#4D6B4EFF</color>
+    <color name="danger">#E5484D</color>
+    <color name="check_off_fill">#99FFFFFF</color>
+    <color name="check_off_stroke">#33000000</color>
+    <color name="blob_1">#667C5CFF</color>
+    <color name="blob_2">#594CC9F0</color>
+    <color name="blob_3">#40F72585</color>
+    <color name="ic_launcher_background">#F3F4F8</color>
 </resources>

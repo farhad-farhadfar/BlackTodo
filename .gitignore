@@ -4,3 +4,4 @@ build/
 dist/
 .gradle-home/
 local.properties
+.DS_Store

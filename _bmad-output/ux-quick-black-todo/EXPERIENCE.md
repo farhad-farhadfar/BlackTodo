@@ -27,4 +27,28 @@ Interaction contract. One screen, one job: capture and finish tasks.
 
 ## What is deliberately NOT here
 - No categories, due dates, search, or sync — this is a capture-and-finish list.
+
+---
+
+# v2 — interactions added
+
+## Filters
+- Header chips: All / Active / Done. Selecting shows the subset with a staggered entry animation (≤250 ms). Toggling done inside a filtered view applies to the master list; the row leaves the filtered view.
+
+## Edit
+- Long-press a row opens the add sheet in edit mode, pre-filled with text and reminder; button reads "Save". Edit keeps id and position.
+
+## Undo delete
+- Delete is immediate; a glass bar slides up from the bottom with "Task deleted" + "Undo" for ~4 s. Undo restores at the original index (and its alarm if it was in the future). A second delete replaces the pending undo.
+
+## Reminders
+- The add/edit sheet has a Reminder row: clock icon + "None" or the picked date/time. Tap → framework date then time picker; X clears. Setting a reminder on Android 13+ asks for POST_NOTIFICATIONS; if denied, a toast says the reminder is saved but silent. Rows with a reminder show clock + time; overdue undone rows tint it accent.
+- Marking a task done cancels its alarm; un-toggling re-schedules if still in the future.
+
+## Progress + theme
+- Under the title: "N of M done", updates on every change.
+- The header button flips light/dark (recreates the activity); long-press returns to system-follow.
+
+## Motion
+- Rows enter with a fade + small vertical drop; deleting melts the row out; the sheet rises with a soft overshoot; the undo bar slides up; the checkbox pops briefly on toggle. Everything is alpha/translate/scale only, ≤ 250 ms.
 - No onboarding: the FAB and empty state explain themselves.

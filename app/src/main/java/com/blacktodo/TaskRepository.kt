@@ -14,7 +14,12 @@ class TaskRepository(private val prefs: SharedPreferences) {
             val arr = JSONArray(raw)
             MutableList(arr.length()) { i ->
                 val o = arr.getJSONObject(i)
-                Task(o.getLong("id"), o.getString("text"), o.getBoolean("done"))
+                Task(
+                    o.getLong("id"),
+                    o.getString("text"),
+                    o.getBoolean("done"),
+                    o.optLong("remindAt", 0)
+                )
             }
         } catch (e: JSONException) {
             mutableListOf()
@@ -29,6 +34,7 @@ class TaskRepository(private val prefs: SharedPreferences) {
                     .put("id", task.id)
                     .put("text", task.text)
                     .put("done", task.done)
+                    .put("remindAt", task.remindAt)
             )
         }
         prefs.edit().putString(KEY, arr.toString()).apply()
