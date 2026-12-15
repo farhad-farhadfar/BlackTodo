@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Hit area is the full 48dp CheckBox; the visible circle is inset 11dp. -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_checked="true">
+        <layer-list>
+            <item android:left="11dp" android:top="11dp" android:right="11dp" android:bottom="11dp">
+                <layer-list>
+                    <item>
+                        <shape android:shape="oval">
+                            <solid android:color="@color/accent" />
+                        </shape>
+                    </item>
+                    <item android:drawable="@drawable/ic_check" android:gravity="center"
+                        android:left="6dp" android:top="6dp" android:right="6dp" android:bottom="6dp" />
+                </layer-list>
+            </item>
+        </layer-list>
+    </item>
+    <item>
+        <layer-list>
+            <item android:left="11dp" android:top="11dp" android:right="11dp" android:bottom="11dp">
+                <shape android:shape="oval">
+                    <solid android:color="#0B0B0F" />
+                    <stroke android:width="1dp" android:color="#22222A" />
+                </shape>
+            </item>
+        </layer-list>
+    </item>
+</selector>

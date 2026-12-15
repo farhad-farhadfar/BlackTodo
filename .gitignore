@@ -1,0 +1,6 @@
+# Build outputs and vendored toolchain are not part of the source tree
+tools/
+build/
+dist/
+.gradle-home/
+local.properties

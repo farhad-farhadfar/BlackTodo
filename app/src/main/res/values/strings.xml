@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Black Todo</string>
+    <string name="empty">Nothing here yet. Tap + to add your first task.</string>
+    <string name="new_task">New task</string>
+    <string name="task_hint">What needs doing?</string>
+    <string name="add">Add</string>
+    <string name="task_description">Toggle done</string>
+    <string name="delete_description">Delete task</string>
+</resources>
