@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import java.util.Calendar
 
 /** Schedules per-task reminders with AlarmManager; exact when the system allows. */
 object AlarmHelper {
@@ -57,5 +58,31 @@ object AlarmHelper {
     fun cancel(context: Context, task: Task) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         am.cancel(pi(context, task))
+    }
+
+    /**
+     * First occurrence of a repeating reminder strictly after [after].
+     * Anchored to the task's original start time so clamped months never drift.
+     * Calendar.add(MONTH, n) clamps the day-of-month to the last day of shorter months.
+     */
+    fun nextOccurrence(base: Long, repeat: Repeat, after: Long): Long {
+        if (repeat == Repeat.NONE || base <= 0) return 0
+        val anchor = Calendar.getInstance()
+        anchor.timeInMillis = base
+        var step = 0
+        while (true) {
+            step++
+            if (step > 10000) return 0
+            val candidate = Calendar.getInstance()
+            candidate.timeInMillis = base
+            when (repeat) {
+                Repeat.DAILY -> candidate.add(Calendar.DAY_OF_YEAR, step)
+                Repeat.WEEKLY -> candidate.add(Calendar.DAY_OF_YEAR, step * 7)
+                Repeat.MONTHLY -> candidate.add(Calendar.MONTH, step)
+                else -> return 0
+            }
+            // The anchor itself carries seconds/ms; compare against `after` on the same scale.
+            if (candidate.timeInMillis > after) return candidate.timeInMillis
+        }
     }
 }

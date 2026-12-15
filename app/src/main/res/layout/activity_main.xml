@@ -102,6 +102,22 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/swipe_hint"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/glass_surface"
+            android:gravity="center"
+            android:paddingStart="14dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="14dp"
+            android:paddingBottom="6dp"
+            android:text="@string/swipe_hint"
+            android:textColor="@color/text_secondary"
+            android:textSize="12sp"
+            android:visibility="gone" />
+
+        <TextView
             android:id="@+id/empty_view"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -124,6 +140,11 @@
             android:listSelector="@android:color/transparent"
             android:scrollbars="none" />
     </LinearLayout>
+
+    <com.blacktodo.ParticleView
+        android:id="@+id/particles"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
 
     <LinearLayout
         android:id="@+id/undo_bar"

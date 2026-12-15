@@ -18,7 +18,8 @@ class TaskRepository(private val prefs: SharedPreferences) {
                     o.getLong("id"),
                     o.getString("text"),
                     o.getBoolean("done"),
-                    o.optLong("remindAt", 0)
+                    o.optLong("remindAt", 0),
+                    Repeat.from(o.optString("repeat", "none"))
                 )
             }
         } catch (e: JSONException) {
@@ -35,6 +36,7 @@ class TaskRepository(private val prefs: SharedPreferences) {
                     .put("text", task.text)
                     .put("done", task.done)
                     .put("remindAt", task.remindAt)
+                    .put("repeat", task.repeat.name)
             )
         }
         prefs.edit().putString(KEY, arr.toString()).apply()

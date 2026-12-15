@@ -57,7 +57,11 @@ class TaskAdapter(
 
         if (task.remindAt > 0) {
             holder.reminder.visibility = View.VISIBLE
-            holder.reminderTime.text = timeFormat.format(Date(task.remindAt))
+            var label = timeFormat.format(Date(task.remindAt))
+            if (task.repeat != Repeat.NONE) {
+                label += " · " + rowContext.getString(Repeat.labelRes(task.repeat))
+            }
+            holder.reminderTime.text = label
             val overdue = !task.done && task.remindAt < System.currentTimeMillis()
             holder.reminderTime.setTextColor(rowContext.getColor(if (overdue) R.color.accent else R.color.text_secondary))
         } else {

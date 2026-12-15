@@ -74,3 +74,45 @@ Background: `GlassBackgroundView` paints three soft radial blobs (accent lavende
 - Checkbox: 48dp control; visible 26dp circle = `checkOffFill` + `checkOffStroke`; checked = accent fill + page-colored check.
 - Overdue reminder chip: accent-tinted clock + time; not red.
 
+---
+
+# v3 — Visual revision after on-device audit (supersedes the v2 tokens above)
+
+Audit of real screenshots showed: background blobs reading as a thick pastel poster, glass surfaces invisible on the light page (white-on-white, white hairline), an invisible unchecked checkbox, the FAB ghosting through the translucent sheet, and a malformed clock glyph.
+
+## Background (hero = page, blobs whisper)
+
+- Blobs shrink and quiet: radius ≈ 0.42–0.45 of the larger dimension; alphas roughly halved.
+- Light: `blob_1 #337C5CFF`, `blob_2 #2B4CC9F0`, `blob_3 #24F72585` on `page #F6F7FB`.
+- Dark: `blob_1 #2E7C5CFF`, `blob_2 #264CC9F0`, `blob_3 #1AF72585` on `page #0B0B11`.
+- One-time RenderEffect blur (API 31+) stays, radius 24.
+
+## Glass tokens (final)
+
+| Token | Light | Dark |
+|---|---|---|
+| `page` | #F6F7FB | #0B0B11 |
+| `glass_surface` | #D9FFFFFF (85%) | #A61A1D26 (65%) |
+| `glass_strong` | #F2FFFFFF (95%) | #F014161E (94%) |
+| `glassStroke` | #26000000 (dark hairline — separation on a light page) | #40FFFFFF |
+| `textPrimary` | #17181F | #EFEFF4 |
+| `textSecondary` | #5F6270 | #A6A8B4 |
+| `textChecked` | #A9ACB8 | #5C5C66 |
+| `accent` | #5A3DF0 (deeper: contrast on light glass) | #9C8BFF |
+| `accentSoft` | #335A3DF0 | #4D9C8BFF |
+| `danger` | #D63742 | #FF5C6C |
+| `checkOffFill` | #66EBEDF4 | #4D242833 |
+| `checkOffStroke` | #33000000 | #40FFFFFF |
+
+## Surfaces
+
+- Separation comes from the hairline + slightly reduced translucency, never from shadow stacks.
+- FAB: `glassSurface` + 1.5dp accent stroke; icon `textPrimary`. It hides (scale+fade) whenever the sheet or the undo bar is open.
+- Sheet: `glassStrong` (near-opaque) so nothing behind ghosts through; scrim 0.5.
+- Checked circle: accent fill + `page`-colored check; unchecked circle now visible in both themes.
+
+## Glyphs
+
+- `ic_clock` redrawn: stroked circle + hands (no filled ring); 16/13dp usages tint via attribute color.
+- `ic_bell` (notification), `ic_sun`, `ic_moon` unchanged.
+

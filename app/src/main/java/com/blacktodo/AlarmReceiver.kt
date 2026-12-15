@@ -40,5 +40,21 @@ class AlarmReceiver : BroadcastReceiver() {
 
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.notify(AlarmHelper.requestCode(task.id), notification)
+
+        // Recurring: persist and schedule the next occurrence so a reboot stays truthful.
+        if (task.repeat != Repeat.NONE) {
+            val next = AlarmHelper.nextOccurrence(task.remindAt, task.repeat, System.currentTimeMillis())
+            if (next > 0) {
+                val updated = task.copy(remindAt = next)
+                val repo = TaskRepository(context.getSharedPreferences("blacktodo", Context.MODE_PRIVATE))
+                val all = repo.load()
+                val idx = all.indexOfFirst { it.id == updated.id }
+                if (idx >= 0) {
+                    all[idx] = updated
+                    repo.save(all)
+                    AlarmHelper.schedule(context, updated)
+                }
+            }
+        }
     }
 }

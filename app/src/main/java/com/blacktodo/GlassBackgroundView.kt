@@ -24,16 +24,16 @@ class GlassBackgroundView(context: Context, attrs: AttributeSet?) : View(context
     }
 
     private val blobs = listOf(
-        Blob(0.12f, 0.08f, 0.65f, R.color.blob_1),
-        Blob(0.95f, 0.35f, 0.60f, R.color.blob_2),
-        Blob(0.30f, 1.00f, 0.55f, R.color.blob_3)
+        Blob(0.10f, 0.06f, 0.45f, R.color.blob_1),
+        Blob(0.96f, 0.38f, 0.42f, R.color.blob_2),
+        Blob(0.28f, 1.02f, 0.40f, R.color.blob_3)
     )
 
     private val pagePaint = Paint()
 
     init {
         if (Build.VERSION.SDK_INT >= 31) {
-            setRenderEffect(RenderEffect.createBlurEffect(28f, 28f, Shader.TileMode.CLAMP))
+            setRenderEffect(RenderEffect.createBlurEffect(24f, 24f, Shader.TileMode.CLAMP))
         }
     }
 

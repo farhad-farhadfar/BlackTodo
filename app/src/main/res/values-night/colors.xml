@@ -1,19 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="page">#0B0B11</color>
-    <color name="glass_surface">#8C15181F</color>
-    <color name="glass_strong">#CC12141B</color>
-    <color name="glass_stroke">#26FFFFFF</color>
-    <color name="text_primary">#ECECF1</color>
-    <color name="text_secondary">#9EA0AC</color>
-    <color name="text_checked">#55555F</color>
-    <color name="accent">#8E7BFF</color>
-    <color name="accent_soft">#4D8E7BFF</color>
+    <color name="glass_surface">#A61A1D26</color>
+    <color name="glass_strong">#F014161E</color>
+    <color name="glass_stroke">#40FFFFFF</color>
+    <color name="text_primary">#EFEFF4</color>
+    <color name="text_secondary">#A6A8B4</color>
+    <color name="text_checked">#5C5C66</color>
+    <color name="accent">#9C8BFF</color>
+    <color name="accent_soft">#4D9C8BFF</color>
     <color name="danger">#FF5C6C</color>
-    <color name="check_off_fill">#6612161C</color>
-    <color name="check_off_stroke">#26FFFFFF</color>
-    <color name="blob_1">#4D7C5CFF</color>
-    <color name="blob_2">#404CC9F0</color>
-    <color name="blob_3">#2BF72585</color>
+    <color name="check_off_fill">#4D242833</color>
+    <color name="check_off_stroke">#40FFFFFF</color>
+    <color name="blob_1">#2E7C5CFF</color>
+    <color name="blob_2">#264CC9F0</color>
+    <color name="blob_3">#1AF72585</color>
+    <color name="swipe_left">#33FF5C6C</color>
+    <color name="swipe_right">#339C8BFF</color>
+    <color name="celebration_1">#9C8BFF</color>
+    <color name="celebration_2">#4CC9F0</color>
+    <color name="celebration_3">#FF5C6C</color>
     <color name="ic_launcher_background">#0B0B11</color>
 </resources>

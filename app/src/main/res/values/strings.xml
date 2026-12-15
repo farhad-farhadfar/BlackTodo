@@ -25,4 +25,11 @@
     <string name="notif_title">Task reminder</string>
     <string name="notif_denied">Notifications are off — the reminder is saved but silent.</string>
     <string name="exact_alarm_hint">For exact timing, allow "Alarms &amp; reminders" for Black Todo in system settings.</string>
+    <string name="repeat">Repeat</string>
+    <string name="repeat_none">None</string>
+    <string name="repeat_daily">Daily</string>
+    <string name="repeat_weekly">Weekly</string>
+    <string name="repeat_monthly">Monthly</string>
+    <string name="swipe_hint">Swipe a row left to delete, right to complete</string>
+    <string name="all_done">All done ✨</string>
 </resources>
