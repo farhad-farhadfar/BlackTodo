@@ -21,4 +21,7 @@
     <color name="celebration_2">#3FB4D8</color>
     <color name="celebration_3">#E14E78</color>
     <color name="ic_launcher_background">#F6F7FB</color>
+    <color name="priority_low">#2E9CC0</color>
+    <color name="priority_high">#C9314E</color>
+    <color name="tag_bg">#1F5A3DF0</color>
 </resources>

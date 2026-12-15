@@ -5,6 +5,7 @@
     android:paddingBottom="10dp">
 
     <LinearLayout
+        android:id="@+id/task_row"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:background="@drawable/glass_surface"
@@ -12,18 +13,14 @@
         android:orientation="horizontal"
         android:paddingStart="8dp"
         android:paddingTop="4dp"
-        android:paddingEnd="8dp"
+        android:paddingEnd="4dp"
         android:paddingBottom="4dp">
 
-        <CheckBox
+        <com.blacktodo.AnimatedCheckView
             android:id="@+id/task_check"
             android:layout_width="48dp"
             android:layout_height="48dp"
-            android:background="@null"
-            android:button="@drawable/check_neu"
-            android:contentDescription="@string/task_description"
-            android:minWidth="48dp"
-            android:minHeight="48dp" />
+            android:contentDescription="@string/task_description" />
 
         <LinearLayout
             android:layout_width="0dp"
@@ -41,6 +38,17 @@
                 android:maxLines="3"
                 android:textColor="@color/text_primary"
                 android:textSize="16sp" />
+
+            <TextView
+                android:id="@+id/task_notes"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="3dp"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/text_secondary"
+                android:textSize="12sp"
+                android:visibility="gone" />
 
             <LinearLayout
                 android:id="@+id/task_reminder"
@@ -64,11 +72,84 @@
                     android:layout_marginStart="4dp"
                     android:textSize="12sp" />
             </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/task_meta"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="5dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:visibility="gone">
+
+                <View
+                    android:id="@+id/task_priority"
+                    android:layout_width="8dp"
+                    android:layout_height="8dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/dot"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/task_category"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/tag_bg"
+                    android:paddingStart="7dp"
+                    android:paddingTop="2dp"
+                    android:paddingEnd="7dp"
+                    android:paddingBottom="2dp"
+                    android:textColor="@color/accent"
+                    android:textSize="11sp"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/task_subtask_badge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="6dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:layout_width="12dp"
+                        android:layout_height="12dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_check"
+                        android:tint="@color/text_secondary" />
+
+                    <TextView
+                        android:id="@+id/task_subtask_text"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="3dp"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="11sp" />
+                </LinearLayout>
+
+                <ImageView
+                    android:id="@+id/task_note"
+                    android:layout_width="13dp"
+                    android:layout_height="13dp"
+                    android:contentDescription="@string/note_description"
+                    android:src="@drawable/ic_note"
+                    android:visibility="gone" />
+            </LinearLayout>
         </LinearLayout>
 
         <ImageButton
+            android:id="@+id/task_edit"
+            android:layout_width="40dp"
+            android:layout_height="44dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/edit_description"
+            android:src="@drawable/ic_edit" />
+
+        <ImageButton
             android:id="@+id/task_delete"
-            android:layout_width="44dp"
+            android:layout_width="40dp"
             android:layout_height="44dp"
             android:background="?android:attr/selectableItemBackgroundBorderless"
             android:contentDescription="@string/delete_description"

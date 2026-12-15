@@ -1,11 +1,16 @@
 package com.blacktodo
 
 import android.Manifest
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.DatePickerDialog
 import android.app.Dialog
 import android.app.TimePickerDialog
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
@@ -19,10 +24,14 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.Window
 import android.view.WindowManager
+import android.view.animation.AccelerateInterpolator
 import android.view.animation.AnimationUtils
 import android.view.animation.LayoutAnimationController
+import android.view.animation.LinearInterpolator
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
+import android.widget.HorizontalScrollView
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ListView
@@ -38,6 +47,8 @@ class MainActivity : Activity() {
 
     private enum class Filter { ALL, ACTIVE, DONE }
 
+    private enum class Sort { CREATED, PRIORITY, REMINDER, ALPHA }
+
     private data class PendingUndo(val task: Task, val index: Int)
 
     private lateinit var repository: TaskRepository
@@ -45,22 +56,38 @@ class MainActivity : Activity() {
     private lateinit var adapter: TaskAdapter
     private lateinit var emptyView: TextView
     private lateinit var progressView: TextView
+    private lateinit var progressRing: ProgressRingView
     private lateinit var list: ListView
     private lateinit var undoBar: LinearLayout
     private lateinit var undoText: TextView
+    private lateinit var undoButton: Button
+    private lateinit var undoProgress: View
     private lateinit var fab: ImageButton
     private lateinit var themeToggle: ImageButton
+    private lateinit var searchToggle: ImageButton
+    private lateinit var searchRow: LinearLayout
+    private lateinit var searchInput: EditText
+    private lateinit var searchClear: ImageButton
+    private lateinit var menuButton: ImageButton
     private lateinit var swipeHint: TextView
-    private lateinit var particles: com.blacktodo.ParticleView
+    private lateinit var particles: ParticleView
     private lateinit var chips: Map<Filter, TextView>
+    private lateinit var categoryScroll: HorizontalScrollView
+    private lateinit var categoryRow: LinearLayout
 
     private var tasks: MutableList<Task> = mutableListOf()
     private var filter: Filter = Filter.ALL
+    private var sort: Sort = Sort.CREATED
+    private var query: String = ""
+    private var selectedCategory: String? = null
+    private var categories: List<String> = emptyList()
+    private val categoryChips = mutableMapOf<String, TextView>()
     private val undoHandler = Handler(Looper.getMainLooper())
     private var pendingUndo: PendingUndo? = null
     private var undoRunnable: Runnable? = null
     private var editing: Task? = null
     private var wasAllDone = false
+    private var undoVisible = false
 
     // swipe gesture state (INV-6: vertical scroll always wins)
     private var swipeDownX = 0f
@@ -91,24 +118,43 @@ class MainActivity : Activity() {
         prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
         repository = TaskRepository(prefs)
         tasks = repository.load()
+        sort = runCatching {
+            Sort.valueOf(prefs.getString(KEY_SORT, Sort.CREATED.name) ?: Sort.CREATED.name)
+        }.getOrDefault(Sort.CREATED)
 
-        adapter = TaskAdapter(this, mutableListOf(), onToggle = ::onToggle, onDelete = ::onDelete)
+        adapter = TaskAdapter(
+            this, mutableListOf(),
+            onToggle = ::onToggle, onDelete = ::onDelete, onEdit = ::onEdit
+        )
         emptyView = findViewById(R.id.empty_view)
         progressView = findViewById(R.id.progress_view)
+        progressRing = findViewById(R.id.progress_ring)
         list = findViewById(R.id.task_list)
         undoBar = findViewById(R.id.undo_bar)
         undoText = findViewById(R.id.undo_text)
+        undoButton = findViewById(R.id.undo_button)
+        undoButton.setOnClickListener { hideUndo(true) }
+        undoProgress = findViewById(R.id.undo_progress)
         fab = findViewById(R.id.fab)
         themeToggle = findViewById(R.id.theme_toggle)
+        searchToggle = findViewById(R.id.search_toggle)
+        searchRow = findViewById(R.id.search_row)
+        searchInput = findViewById(R.id.search_input)
+        searchClear = findViewById(R.id.search_clear)
+        menuButton = findViewById(R.id.menu_button)
         swipeHint = findViewById(R.id.swipe_hint)
         particles = findViewById(R.id.particles)
+        categoryScroll = findViewById(R.id.category_scroll)
+        categoryRow = findViewById(R.id.category_row)
+
+        undoProgress.pivotX = 0f
 
         list.adapter = adapter
         list.divider = null
         list.dividerHeight = 0
         list.setOnItemClickListener { _, _, position, _ -> onToggle(adapter.getItemId(position)) }
         list.setOnItemLongClickListener { _, _, position, _ ->
-            openSheet(adapter.getItemId(position))
+            onEdit(adapter.getItemId(position))
             true
         }
         installSwipe()
@@ -121,21 +167,47 @@ class MainActivity : Activity() {
         for ((f, chip) in chips) {
             chip.setOnClickListener { setFilter(f) }
         }
+        chips[Filter.ALL]?.isSelected = true
 
-        themeToggle.setOnClickListener { flipTheme() }
+        themeToggle.setOnClickListener {
+            themeToggle.animate().rotation(180f).setDuration(200).withEndAction {
+                themeToggle.rotation = 0f
+                flipTheme()
+            }.start()
+        }
         themeToggle.setOnLongClickListener { resetTheme(); true }
         refreshThemeIcon()
+
+        menuButton.setOnClickListener { showMenu() }
+        searchToggle.setOnClickListener { toggleSearch() }
+        searchClear.setOnClickListener { searchInput.setText("") }
+        searchInput.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {}
+            override fun afterTextChanged(s: android.text.Editable?) {
+                query = s?.toString() ?: ""
+                searchClear.visibility = if (query.isEmpty()) View.GONE else View.VISIBLE
+                refresh(false)
+            }
+        })
+        searchInput.setOnEditorActionListener { _, _, _ ->
+            hideKeyboard()
+            true
+        }
 
         swipeHint.visibility = if (prefs.getBoolean(KEY_SWIPE_HINT, false)) View.GONE else View.VISIBLE
         fab.setOnClickListener { openSheet(null) }
 
         AlarmHelper.createChannel(this)
-        setFilter(Filter.ALL, false)
+
         wasAllDone = tasks.isNotEmpty() && tasks.all { it.done }
+        refresh(false)
         updateProgress()
     }
 
     // ---------- data helpers ----------
+
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
     private fun indexOf(id: Long): Int = tasks.indexOfFirst { it.id == id }
 
@@ -150,40 +222,132 @@ class MainActivity : Activity() {
 
     private fun updateProgress() {
         val done = tasks.count { it.done }
-        val allDone = tasks.isNotEmpty() && done == tasks.size
+        val total = tasks.size
+        val allDone = total > 0 && done == total
         progressView.text = if (allDone) {
             getString(R.string.all_done)
         } else {
-            getString(R.string.done_of, done, tasks.size)
+            getString(R.string.done_of, done, total)
         }
+        progressRing.setFraction(if (total == 0) 0f else done.toFloat() / total, true)
         if (allDone && !wasAllDone) particles.celebrate()
         wasAllDone = allDone
     }
 
-    private fun setFilter(f: Filter, animate: Boolean = true) {
+    private fun setFilter(f: Filter) {
         filter = f
         for ((sel, chip) in chips) chip.isSelected = sel == f
-        adapter.replaceList(
-            when (f) {
-                Filter.ALL -> tasks
-                Filter.ACTIVE -> tasks.filterNot { it.done }
-                Filter.DONE -> tasks.filter { it.done }
+        refresh(true)
+    }
+
+    private fun visibleTasks(): List<Task> {
+        val q = query.trim().lowercase(Locale.getDefault())
+        val filtered = tasks.filter { t ->
+            val byFilter = when (filter) {
+                Filter.ALL -> true
+                Filter.ACTIVE -> !t.done
+                Filter.DONE -> t.done
             }
-        )
-        emptyView.text = getString(
-            when (f) {
-                Filter.ALL -> R.string.empty
-                Filter.ACTIVE -> R.string.empty_active
-                Filter.DONE -> R.string.empty_done
+            val byCategory = selectedCategory == null || t.category.trim() == selectedCategory
+            val byQuery = q.isEmpty() ||
+                t.text.lowercase(Locale.getDefault()).contains(q) ||
+                t.notes.lowercase(Locale.getDefault()).contains(q) ||
+                t.category.lowercase(Locale.getDefault()).contains(q) ||
+                t.subtasks.any { it.text.lowercase(Locale.getDefault()).contains(q) }
+            byFilter && byCategory && byQuery
+        }
+        return when (sort) {
+            Sort.CREATED -> filtered.sortedByDescending { maxOf(it.createdAt, it.id) }
+            Sort.PRIORITY -> filtered.sortedWith(
+                compareByDescending<Task> { it.priority.ordinal }
+                    .thenByDescending { maxOf(it.createdAt, it.id) }
+            )
+            Sort.REMINDER -> filtered.sortedWith(
+                compareBy<Task> { if (it.remindAt > 0) it.remindAt else Long.MAX_VALUE }
+                    .thenByDescending { maxOf(it.createdAt, it.id) }
+            )
+            Sort.ALPHA -> filtered.sortedBy { it.text.lowercase(Locale.getDefault()) }
+        }
+    }
+
+    private fun refresh(animate: Boolean) {
+        rebuildCategories()
+        val visible = visibleTasks()
+        adapter.replaceList(visible)
+
+        emptyView.text = when {
+            query.isNotBlank() || selectedCategory != null -> getString(R.string.empty_search)
+            else -> getString(
+                when (filter) {
+                    Filter.ALL -> R.string.empty
+                    Filter.ACTIVE -> R.string.empty_active
+                    Filter.DONE -> R.string.empty_done
+                }
+            )
+        }
+        if (visible.isEmpty()) {
+            if (emptyView.visibility != View.VISIBLE) {
+                emptyView.visibility = View.VISIBLE
+                emptyView.alpha = 0f
+                emptyView.scaleX = 0.96f
+                emptyView.scaleY = 0.96f
+                emptyView.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(220).start()
             }
-        )
-        emptyView.visibility = if (adapter.count == 0) View.VISIBLE else View.GONE
+        } else {
+            emptyView.animate().cancel()
+            emptyView.visibility = View.GONE
+        }
+
         if (animate) {
             list.layoutAnimation = LayoutAnimationController(
-                AnimationUtils.loadAnimation(this, R.anim.item_fall_in), 0.08f
+                AnimationUtils.loadAnimation(this, R.anim.item_rise_in), 0.06f
             )
             list.startLayoutAnimation()
+        } else {
+            list.layoutAnimation = null
         }
+    }
+
+    private fun rebuildCategories() {
+        val cats = tasks.map { it.category.trim() }.filter { it.isNotEmpty() }.distinct().sorted()
+        if (selectedCategory != null && selectedCategory !in cats) selectedCategory = null
+        if (cats != categories) {
+            categories = cats
+            categoryRow.removeAllViews()
+            categoryChips.clear()
+            val values = listOf<String?>(null) + cats
+            for (cat in values) {
+                val key = cat ?: ""
+                val chip = makeChip(cat ?: getString(R.string.category_all))
+                chip.setOnClickListener {
+                    selectedCategory = if (key.isEmpty()) null else key
+                    refresh(true)
+                }
+                categoryRow.addView(chip)
+                categoryChips[key] = chip
+            }
+        }
+        categoryScroll.visibility = if (categories.isEmpty()) View.GONE else View.VISIBLE
+        for ((key, chip) in categoryChips) {
+            val sel = (selectedCategory ?: "") == key
+            if (chip.isSelected != sel) chip.isSelected = sel
+        }
+    }
+
+    private fun makeChip(label: String): TextView {
+        val tv = TextView(this)
+        tv.text = label
+        tv.textSize = 13f
+        tv.setTextColor(getColorStateList(R.color.chip_text))
+        tv.background = getDrawable(R.drawable.chip_bg)
+        tv.setPadding(dp(14), dp(7), dp(14), dp(7))
+        val lp = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        )
+        lp.setMargins(0, 0, dp(8), 0)
+        tv.layoutParams = lp
+        return tv
     }
 
     // ---------- mutations ----------
@@ -192,30 +356,60 @@ class MainActivity : Activity() {
         val idx = indexOf(id)
         if (idx < 0) return
         val turningOn = !tasks[idx].done
-        tasks[idx] = tasks[idx].copy(done = turningOn)
-        if (!turningOn) {
-            tasks[idx] = revived(tasks[idx])
-        }
+        var updated = tasks[idx].copy(
+            done = turningOn,
+            completedAt = if (turningOn) System.currentTimeMillis() else 0
+        )
+        if (!turningOn) updated = revived(updated)
+        tasks[idx] = updated
         repository.save(tasks)
-        if (tasks[idx].done) AlarmHelper.cancel(this, tasks[idx]) else AlarmHelper.schedule(this, tasks[idx])
+        if (updated.done) AlarmHelper.cancel(this, updated) else AlarmHelper.schedule(this, updated)
 
-        val filteredPos = adapter.tasks.indexOfFirst { it.id == id }
-
-        setFilter(filter, false)
+        adapter.pendingAnimateId = id
+        refresh(false)
         updateProgress()
-        if (filteredPos >= 0) popCheckbox(filteredPos)
+    }
+
+    private fun onEdit(id: Long) {
+        openSheet(id)
     }
 
     private fun onDelete(id: Long) {
         val filteredPos = adapter.tasks.indexOfFirst { it.id == id }
-        if (filteredPos < 0) return
+        if (filteredPos < 0) {
+            removeAndUndo(id)
+            return
+        }
         val row = list.getChildAt(filteredPos - list.firstVisiblePosition)
         if (row == null) {
             removeAndUndo(id)
         } else {
-            row.animate().alpha(0f).translationX(-row.width * 0.35f).setDuration(180).withEndAction {
-                removeAndUndo(id)
+            row.animate().alpha(0f).translationX(-row.width * 0.35f).setDuration(150).withEndAction {
+                collapseRow(row, id)
+            }.start()
+        }
+    }
+
+    private fun collapseRow(row: View, id: Long) {
+        val startHeight = row.height
+        if (startHeight <= 0) {
+            removeAndUndo(id)
+            return
+        }
+        val lp = row.layoutParams
+        ValueAnimator.ofInt(startHeight, 0).apply {
+            duration = 160
+            interpolator = AccelerateInterpolator()
+            addUpdateListener {
+                lp.height = it.animatedValue as Int
+                row.layoutParams = lp
             }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    removeAndUndo(id)
+                }
+            })
+            start()
         }
     }
 
@@ -226,7 +420,7 @@ class MainActivity : Activity() {
         tasks.removeAt(idx)
         AlarmHelper.cancel(this, task)
         repository.save(tasks)
-        setFilter(filter, false)
+        refresh(false)
         updateProgress()
         showUndo(task, idx)
     }
@@ -234,21 +428,30 @@ class MainActivity : Activity() {
     private fun showUndo(task: Task, index: Int) {
         undoRunnable?.let(undoHandler::removeCallbacks)
         pendingUndo = PendingUndo(task, index)
+        undoVisible = true
         undoText.text = getString(R.string.deleted)
+        fab.isEnabled = false
         fab.animate().scaleX(0f).scaleY(0f).alpha(0f).setDuration(140).start()
+        undoBar.animate().cancel()
         undoBar.visibility = View.VISIBLE
         undoBar.translationY = (undoBar.height + 40).toFloat()
         undoBar.alpha = 0f
         undoBar.animate().translationY(0f).alpha(1f).setDuration(200).start()
-        undoRunnable = Runnable { hideUndo(true) }
+        undoProgress.animate().cancel()
+        undoProgress.scaleX = 1f
+        undoProgress.animate().scaleX(0f).setDuration(4000).setInterpolator(LinearInterpolator()).start()
+        undoRunnable = Runnable { hideUndo(false) }
         undoRunnable?.let { undoHandler.postDelayed(it, 4000) }
     }
 
     private fun hideUndo(restore: Boolean) {
         undoRunnable?.let(undoHandler::removeCallbacks)
         undoRunnable = null
+        undoVisible = false
+        undoProgress.animate().cancel()
         undoBar.animate().translationY((undoBar.height + 40).toFloat()).alpha(0f).setDuration(180)
-            .withEndAction { undoBar.visibility = View.GONE }.start()
+            .withEndAction { if (!undoVisible) undoBar.visibility = View.GONE }.start()
+        fab.isEnabled = true
         fab.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(140).start()
         val pending = pendingUndo
         pendingUndo = null
@@ -258,12 +461,12 @@ class MainActivity : Activity() {
             tasks.add(at, restored)
             if (!restored.done) AlarmHelper.schedule(this, restored)
             repository.save(tasks)
-            setFilter(filter, false)
+            refresh(false)
             updateProgress()
         }
     }
 
-    // ---------- swipe (REQ-B1/B2) ----------
+    // ---------- swipe ----------
 
     private fun installSwipe() {
         list.setOnTouchListener { _, ev ->
@@ -343,8 +546,9 @@ class MainActivity : Activity() {
         (row as? ViewGroup)?.getChildAt(0) ?: row
 
     private fun springBack(row: View) {
-        swipeInner(row).animate().translationX(0f).setDuration(160).start()
-        row.postDelayed({ row.setBackgroundResource(0) }, 170)
+        swipeInner(row).animate().translationX(0f).setDuration(160).withEndAction {
+            row.setBackgroundResource(0)
+        }.start()
     }
 
     private fun markSwipeHintSeen() {
@@ -353,6 +557,250 @@ class MainActivity : Activity() {
         swipeHint.animate().alpha(0f).setDuration(180).withEndAction {
             swipeHint.visibility = View.GONE
         }.start()
+    }
+
+    // ---------- search / menu / stats / backup ----------
+
+    private fun hideKeyboard() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+        imm.hideSoftInputFromWindow(searchInput.windowToken, 0)
+    }
+
+    private fun toggleSearch() {
+        if (searchRow.visibility == View.VISIBLE) {
+            hideKeyboard()
+            searchRow.animate().alpha(0f).translationY(-dp(8).toFloat()).setDuration(140).withEndAction {
+                searchRow.visibility = View.GONE
+            }.start()
+            if (query.isNotEmpty()) searchInput.setText("")
+        } else {
+            searchRow.visibility = View.VISIBLE
+            searchRow.alpha = 0f
+            searchRow.translationY = -dp(12).toFloat()
+            searchRow.animate().alpha(1f).translationY(0f).setDuration(200).start()
+            searchInput.requestFocus()
+            searchInput.postDelayed({
+                val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
+                imm.showSoftInput(searchInput, InputMethodManager.SHOW_IMPLICIT)
+            }, 120)
+        }
+    }
+
+    private fun showMenu() {
+        val items = arrayOf(
+            getString(R.string.sort),
+            getString(R.string.stats),
+            getString(R.string.clear_completed),
+            getString(R.string.export),
+            getString(R.string.import_backup)
+        )
+        AlertDialog.Builder(this)
+            .setTitle(R.string.menu)
+            .setItems(items) { _, which ->
+                when (which) {
+                    0 -> showSortDialog()
+                    1 -> showStats()
+                    2 -> confirmClearCompleted()
+                    3 -> exportBackup()
+                    4 -> showImportDialog()
+                }
+            }
+            .show()
+    }
+
+    private fun showSortDialog() {
+        val order = Sort.values()
+        val labels = order.map { getString(sortLabel(it)) }.toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle(R.string.sort)
+            .setSingleChoiceItems(labels, sort.ordinal) { d, which ->
+                sort = order[which]
+                prefs.edit().putString(KEY_SORT, sort.name).apply()
+                d.dismiss()
+                refresh(true)
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun sortLabel(s: Sort): Int = when (s) {
+        Sort.CREATED -> R.string.sort_created
+        Sort.PRIORITY -> R.string.sort_priority
+        Sort.REMINDER -> R.string.sort_reminder
+        Sort.ALPHA -> R.string.sort_alpha
+    }
+
+    private fun confirmClearCompleted() {
+        val count = tasks.count { it.done }
+        if (count == 0) {
+            Toast.makeText(this, R.string.nothing_to_clear, Toast.LENGTH_SHORT).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle(R.string.clear_completed_title)
+            .setMessage(getString(R.string.clear_completed_body, count))
+            .setPositiveButton(R.string.clear_completed) { _, _ ->
+                val removed = tasks.filter { it.done }
+                tasks.removeAll { it.done }
+                for (t in removed) AlarmHelper.cancel(this, t)
+                repository.save(tasks)
+                refresh(true)
+                updateProgress()
+                Toast.makeText(this, R.string.cleared, Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun exportBackup() {
+        val json = repository.exportJson(tasks)
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText(getString(R.string.app_name), json))
+        Toast.makeText(this, R.string.exported, Toast.LENGTH_LONG).show()
+    }
+
+    private fun showImportDialog() {
+        val dialog = Dialog(this, R.style.SheetDialog)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_import)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setGravity(Gravity.BOTTOM)
+
+        val input = dialog.findViewById<EditText>(R.id.import_input)
+        val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = cm.primaryClip
+        if (clip != null && clip.itemCount > 0) {
+            val text = clip.getItemAt(0).coerceToText(this)?.toString().orEmpty().trim()
+            if (text.startsWith("[")) input.setText(text)
+        }
+
+        dialog.findViewById<Button>(R.id.import_cancel).setOnClickListener { dialog.dismiss() }
+        dialog.findViewById<Button>(R.id.import_button).setOnClickListener {
+            val imported = repository.importJson(input.text.toString())
+            if (imported == null) {
+                Toast.makeText(this, R.string.import_invalid, Toast.LENGTH_SHORT).show()
+            } else {
+                dialog.dismiss()
+                confirmImport(imported)
+            }
+        }
+
+        dialog.show()
+        dialog.window?.setLayout(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.WRAP_CONTENT
+        )
+    }
+
+    private fun confirmImport(imported: List<Task>) {
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.import_title, tasks.size, imported.size))
+            .setPositiveButton(R.string.import_button) { _, _ ->
+                for (t in tasks) AlarmHelper.cancel(this, t)
+                val base = System.currentTimeMillis()
+                tasks = imported.mapIndexed { i, t ->
+                    t.copy(
+                        id = base + i,
+                        createdAt = if (t.createdAt > 0) t.createdAt else base + i
+                    )
+                }.toMutableList()
+                repository.save(tasks)
+                for (t in tasks) {
+                    if (!t.done) AlarmHelper.schedule(this, t)
+                }
+                if (selectedCategory != null && selectedCategory !in tasks.map { it.category.trim() }) {
+                    selectedCategory = null
+                }
+                refresh(true)
+                updateProgress()
+                Toast.makeText(this, getString(R.string.import_done, tasks.size), Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    private fun startOfDay(millis: Long): Long {
+        val c = Calendar.getInstance()
+        c.timeInMillis = millis
+        c.set(Calendar.HOUR_OF_DAY, 0)
+        c.set(Calendar.MINUTE, 0)
+        c.set(Calendar.SECOND, 0)
+        c.set(Calendar.MILLISECOND, 0)
+        return c.timeInMillis
+    }
+
+    private fun streakDays(): Int {
+        val days = tasks.filter { it.done && it.completedAt > 0 }
+            .map { startOfDay(it.completedAt) }
+            .toHashSet()
+        if (days.isEmpty()) return 0
+        var cursor = startOfDay(System.currentTimeMillis())
+        if (!days.contains(cursor)) {
+            val y = Calendar.getInstance()
+            y.timeInMillis = cursor
+            y.add(Calendar.DAY_OF_YEAR, -1)
+            cursor = y.timeInMillis
+            if (!days.contains(cursor)) return 0
+        }
+        var streak = 0
+        while (days.contains(cursor)) {
+            streak++
+            val c = Calendar.getInstance()
+            c.timeInMillis = cursor
+            c.add(Calendar.DAY_OF_YEAR, -1)
+            cursor = c.timeInMillis
+        }
+        return streak
+    }
+
+    private fun showStats() {
+        val dialog = Dialog(this, R.style.SheetDialog)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.setContentView(R.layout.dialog_stats)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        dialog.window?.setGravity(Gravity.BOTTOM)
+
+        val total = tasks.size
+        val done = tasks.count { it.done }
+        val now = System.currentTimeMillis()
+        val overdue = tasks.count { !it.done && it.remindAt in 1 until now }
+
+        dialog.findViewById<TextView>(R.id.stat_done).text = done.toString()
+        dialog.findViewById<TextView>(R.id.stat_active).text = (total - done).toString()
+        dialog.findViewById<TextView>(R.id.stat_overdue).text = overdue.toString()
+
+        val streak = streakDays()
+        dialog.findViewById<TextView>(R.id.stat_streak).text =
+            if (streak > 0) getString(R.string.stats_streak, streak)
+            else getString(R.string.stats_streak_none)
+
+        val counts = IntArray(7)
+        val labels = Array(7) { "" }
+        val dayStart = LongArray(7)
+        val dayFmt = SimpleDateFormat("EEE", Locale.getDefault())
+        val today = startOfDay(now)
+        for (i in 0 until 7) {
+            val c = Calendar.getInstance()
+            c.timeInMillis = today
+            c.add(Calendar.DAY_OF_YEAR, i - 6)
+            dayStart[i] = c.timeInMillis
+            labels[i] = dayFmt.format(Date(c.timeInMillis))
+        }
+        for (t in tasks) {
+            if (!t.done || t.completedAt <= 0) continue
+            for (i in 0 until 7) {
+                val end = if (i == 6) Long.MAX_VALUE else dayStart[i + 1]
+                if (t.completedAt >= dayStart[i] && t.completedAt < end) counts[i]++
+            }
+        }
+        dialog.findViewById<StatsView>(R.id.stats_chart).setData(counts, labels, true)
+        dialog.findViewById<Button>(R.id.stats_close).setOnClickListener { dialog.dismiss() }
+
+        dialog.show()
+        dialog.window?.setLayout(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.WRAP_CONTENT
+        )
     }
 
     // ---------- add / edit sheet ----------
@@ -365,23 +813,86 @@ class MainActivity : Activity() {
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialog.window?.setGravity(Gravity.BOTTOM)
 
-        fab.animate().scaleX(0f).scaleY(0f).alpha(0f).setDuration(140).start()
+        fab.animate().scaleX(0f).scaleY(0f).alpha(0f).rotation(90f).setDuration(140).start()
 
         val input = dialog.findViewById<EditText>(R.id.task_input)
+        val notesInput = dialog.findViewById<EditText>(R.id.notes_input)
+        val categoryInput = dialog.findViewById<EditText>(R.id.category_input)
         val save = dialog.findViewById<Button>(R.id.add_button)
         val title = dialog.findViewById<TextView>(R.id.sheet_title)
         val reminderText = dialog.findViewById<TextView>(R.id.reminder_text)
         val reminderClear = dialog.findViewById<ImageButton>(R.id.reminder_clear)
         val repeatRow = dialog.findViewById<LinearLayout>(R.id.repeat_row)
         val repeatText = dialog.findViewById<TextView>(R.id.repeat_text)
+        val subtaskList = dialog.findViewById<LinearLayout>(R.id.subtask_list)
+        val subtaskInput = dialog.findViewById<EditText>(R.id.subtask_input)
+        val subtaskAdd = dialog.findViewById<ImageButton>(R.id.subtask_add)
+        val prioChips = mapOf(
+            Priority.NONE to dialog.findViewById<TextView>(R.id.prio_none),
+            Priority.LOW to dialog.findViewById<TextView>(R.id.prio_low),
+            Priority.HIGH to dialog.findViewById<TextView>(R.id.prio_high)
+        )
 
         title.text = getString(if (editing == null) R.string.new_task else R.string.edit_task)
         save.text = getString(if (editing == null) R.string.add else R.string.save)
         input.setText(editing?.text ?: "")
         input.setSelection(input.text.length)
+        notesInput.setText(editing?.notes ?: "")
+        categoryInput.setText(editing?.category ?: "")
 
         var pendingReminder = editing?.remindAt ?: 0
         var pendingRepeat = editing?.repeat ?: Repeat.NONE
+        var pendingPriority = editing?.priority ?: Priority.NONE
+        var pendingSubtasks: MutableList<Subtask> = editing?.subtasks?.toMutableList() ?: mutableListOf()
+        var nextSubId = (pendingSubtasks.maxOfOrNull { it.id } ?: 0L) + 1
+
+        fun refreshPriority() {
+            for ((p, chip) in prioChips) chip.isSelected = p == pendingPriority
+        }
+        refreshPriority()
+        for ((p, chip) in prioChips) {
+            chip.setOnClickListener {
+                pendingPriority = p
+                refreshPriority()
+            }
+        }
+
+        fun renderSubtasks() {
+            subtaskList.removeAllViews()
+            subtaskList.visibility = if (pendingSubtasks.isEmpty()) View.GONE else View.VISIBLE
+            for (s in pendingSubtasks.toList()) {
+                val row = layoutInflater.inflate(R.layout.item_subtask, subtaskList, false)
+                val check = row.findViewById<AnimatedCheckView>(R.id.subtask_check)
+                val text = row.findViewById<TextView>(R.id.subtask_text)
+                val del = row.findViewById<ImageButton>(R.id.subtask_delete)
+                check.setChecked(s.done, false)
+                text.text = s.text
+                text.paint.isStrikeThruText = s.done
+                check.onCheckedChange = { checked ->
+                    val i = pendingSubtasks.indexOfFirst { it.id == s.id }
+                    if (i >= 0) {
+                        pendingSubtasks[i] = pendingSubtasks[i].copy(done = checked)
+                        text.paint.isStrikeThruText = checked
+                    }
+                }
+                del.setOnClickListener {
+                    pendingSubtasks.removeAll { it.id == s.id }
+                    renderSubtasks()
+                }
+                subtaskList.addView(row)
+            }
+        }
+        renderSubtasks()
+
+        fun addSubtask() {
+            val t = subtaskInput.text.toString().trim()
+            if (t.isEmpty()) return
+            pendingSubtasks.add(Subtask(nextSubId++, t))
+            subtaskInput.setText("")
+            renderSubtasks()
+        }
+        subtaskAdd.setOnClickListener { addSubtask() }
+        subtaskInput.setOnEditorActionListener { _, _, _ -> addSubtask(); true }
 
         fun refreshReminder() {
             reminderText.text = if (pendingReminder > 0) {
@@ -454,28 +965,52 @@ class MainActivity : Activity() {
             if (text.isEmpty()) return@setOnClickListener
             val wasNew = editing == null
             val repeat = if (pendingReminder > 0) pendingRepeat else Repeat.NONE
+            val notes = notesInput.text.toString().trim()
+            val category = categoryInput.text.toString().trim()
+            val subs = pendingSubtasks.toList()
             if (editing != null) {
                 val idx = indexOf(editing!!.id)
                 if (idx >= 0) {
-                    tasks[idx] = editing!!.copy(text = text, remindAt = pendingReminder, repeat = repeat)
+                    tasks[idx] = editing!!.copy(
+                        text = text,
+                        notes = notes,
+                        priority = pendingPriority,
+                        category = category,
+                        subtasks = subs,
+                        remindAt = pendingReminder,
+                        repeat = repeat
+                    )
                     if (pendingReminder > 0) maybeExactAlarmHint()
                     AlarmHelper.schedule(this, tasks[idx])
                 }
             } else {
-                val task = Task(System.currentTimeMillis(), text, false, pendingReminder, repeat)
+                val now = System.currentTimeMillis()
+                val task = Task(
+                    id = now,
+                    text = text,
+                    done = false,
+                    remindAt = pendingReminder,
+                    repeat = repeat,
+                    notes = notes,
+                    priority = pendingPriority,
+                    category = category,
+                    subtasks = subs,
+                    createdAt = now,
+                    completedAt = 0
+                )
                 tasks.add(0, task)
                 if (pendingReminder > 0) maybeExactAlarmHint()
                 AlarmHelper.schedule(this, task)
             }
             repository.save(tasks)
-            setFilter(filter, wasNew)
+            refresh(wasNew)
             updateProgress()
             dialog.dismiss()
         }
 
         dialog.setOnDismissListener {
             editing = null
-            fab.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(140).start()
+            fab.animate().scaleX(1f).scaleY(1f).alpha(1f).rotation(0f).setDuration(160).start()
         }
 
         input.requestFocus()
@@ -531,20 +1066,12 @@ class MainActivity : Activity() {
         recreate()
     }
 
-    // checkbox pop (INV-5: scale only, short)
-    private fun popCheckbox(filteredPos: Int) {
-        val child = list.getChildAt(filteredPos - list.firstVisiblePosition) ?: return
-        val check = child.findViewById<View>(R.id.task_check)
-        check.animate().scaleX(1.3f).scaleY(1.3f).setDuration(90).withEndAction {
-            check.animate().scaleX(1f).scaleY(1f).setDuration(90).start()
-        }.start()
-    }
-
     companion object {
         private const val PREFS = "blacktodo"
         private const val KEY_NIGHT = "night_override"
         private const val KEY_EXACT_HINT = "exact_hint_shown"
         private const val KEY_SWIPE_HINT = "swipe_hint_shown"
+        private const val KEY_SORT = "sort_mode"
         private const val RC_NOTIF = 101
     }
 }
