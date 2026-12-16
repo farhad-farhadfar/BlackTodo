@@ -9,6 +9,7 @@ BUILD="$ROOT/build"
 DIST="$ROOT/dist"
 APP="$ROOT/app/src/main"
 
+rm -rf "$BUILD/gen" "$BUILD/classes"
 mkdir -p "$BUILD/gen" "$BUILD/classes" "$DIST"
 
 echo "== 1/6 aapt2 compile + link"
@@ -20,8 +21,8 @@ echo "== 1/6 aapt2 compile + link"
     --java "$BUILD/gen" \
     --min-sdk-version 26 \
     --target-sdk-version 34 \
-    --version-code 4 \
-    --version-name 3.0.0 \
+    --version-code 5 \
+    --version-name 3.1.0 \
     --auto-add-overlay \
     "$BUILD/res.zip"
 
@@ -55,7 +56,7 @@ rm -rf "$BUILD/signer"
 mkdir -p "$BUILD/signer"
 javac -cp "$TOOLS/apksig.jar" -d "$BUILD/signer" scripts/Signer.java
 java -cp "$TOOLS/apksig.jar:$BUILD/signer" Signer sign \
-    "$BUILD/debug.keystore" "$BUILD/app-aligned.apk" "$DIST/BlackTodo-3.0.0-debug.apk"
-java -cp "$TOOLS/apksig.jar:$BUILD/signer" Signer verify "$DIST/BlackTodo-3.0.0-debug.apk"
+    "$BUILD/debug.keystore" "$BUILD/app-aligned.apk" "$DIST/BlackTodo-3.1.0-debug.apk"
+java -cp "$TOOLS/apksig.jar:$BUILD/signer" Signer verify "$DIST/BlackTodo-3.1.0-debug.apk"
 
-echo "APK ready: $DIST/BlackTodo-3.0.0-debug.apk"
+echo "APK ready: $DIST/BlackTodo-3.1.0-debug.apk"

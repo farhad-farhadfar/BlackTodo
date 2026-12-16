@@ -33,8 +33,10 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ListView
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import java.text.SimpleDateFormat
@@ -827,6 +829,11 @@ class MainActivity : Activity() {
         val subtaskList = dialog.findViewById<LinearLayout>(R.id.subtask_list)
         val subtaskInput = dialog.findViewById<EditText>(R.id.subtask_input)
         val subtaskAdd = dialog.findViewById<ImageButton>(R.id.subtask_add)
+        val sheetScroll = dialog.findViewById<ScrollView>(R.id.sheet_scroll)
+        val moreToggle = dialog.findViewById<LinearLayout>(R.id.more_toggle)
+        val moreText = dialog.findViewById<TextView>(R.id.more_text)
+        val moreChevron = dialog.findViewById<ImageView>(R.id.more_chevron)
+        val moreSection = dialog.findViewById<LinearLayout>(R.id.more_section)
         val prioChips = mapOf(
             Priority.NONE to dialog.findViewById<TextView>(R.id.prio_none),
             Priority.LOW to dialog.findViewById<TextView>(R.id.prio_low),
@@ -845,6 +852,37 @@ class MainActivity : Activity() {
         var pendingPriority = editing?.priority ?: Priority.NONE
         var pendingSubtasks: MutableList<Subtask> = editing?.subtasks?.toMutableList() ?: mutableListOf()
         var nextSubId = (pendingSubtasks.maxOfOrNull { it.id } ?: 0L) + 1
+
+        var moreExpanded = editing?.let { e ->
+            e.notes.isNotBlank() || e.priority != Priority.NONE ||
+                e.category.isNotBlank() || e.remindAt > 0
+        } ?: false
+
+        fun applyMore(animate: Boolean) {
+            moreText.text = getString(if (moreExpanded) R.string.fewer_options else R.string.more_options)
+            if (!animate) {
+                moreSection.visibility = if (moreExpanded) View.VISIBLE else View.GONE
+                moreSection.alpha = 1f
+                moreSection.translationY = 0f
+                moreChevron.rotation = if (moreExpanded) 180f else 0f
+                return
+            }
+            moreChevron.animate().rotation(if (moreExpanded) 180f else 0f).setDuration(200).start()
+            if (moreExpanded) {
+                moreSection.visibility = View.VISIBLE
+                moreSection.alpha = 0f
+                moreSection.translationY = -dp(8).toFloat()
+                moreSection.animate().alpha(1f).translationY(0f).setDuration(200).start()
+            } else {
+                moreSection.animate().alpha(0f).translationY(-dp(8).toFloat()).setDuration(150)
+                    .withEndAction { if (!moreExpanded) moreSection.visibility = View.GONE }.start()
+            }
+        }
+        applyMore(false)
+        moreToggle.setOnClickListener {
+            moreExpanded = !moreExpanded
+            applyMore(true)
+        }
 
         fun refreshPriority() {
             for ((p, chip) in prioChips) chip.isSelected = p == pendingPriority
@@ -890,6 +928,7 @@ class MainActivity : Activity() {
             pendingSubtasks.add(Subtask(nextSubId++, t))
             subtaskInput.setText("")
             renderSubtasks()
+            sheetScroll.post { sheetScroll.smoothScrollTo(0, subtaskList.bottom) }
         }
         subtaskAdd.setOnClickListener { addSubtask() }
         subtaskInput.setOnEditorActionListener { _, _, _ -> addSubtask(); true }
@@ -941,6 +980,32 @@ class MainActivity : Activity() {
                 }
                 .setNegativeButton(android.R.string.cancel, null)
                 .show()
+        }
+
+        fun presetTime(dayOffset: Int, hour: Int, minute: Int): Long {
+            val c = Calendar.getInstance()
+            c.add(Calendar.DAY_OF_YEAR, dayOffset)
+            c.set(Calendar.HOUR_OF_DAY, hour)
+            c.set(Calendar.MINUTE, minute)
+            c.set(Calendar.SECOND, 0)
+            c.set(Calendar.MILLISECOND, 0)
+            if (c.timeInMillis <= System.currentTimeMillis()) c.add(Calendar.DAY_OF_YEAR, 1)
+            return c.timeInMillis
+        }
+        dialog.findViewById<TextView>(R.id.preset_tonight).setOnClickListener {
+            pendingReminder = presetTime(0, 18, 0)
+            refreshReminder()
+            requestNotificationPermissionIfNeeded()
+        }
+        dialog.findViewById<TextView>(R.id.preset_tomorrow).setOnClickListener {
+            pendingReminder = presetTime(1, 9, 0)
+            refreshReminder()
+            requestNotificationPermissionIfNeeded()
+        }
+        dialog.findViewById<TextView>(R.id.preset_week).setOnClickListener {
+            pendingReminder = presetTime(7, 9, 0)
+            refreshReminder()
+            requestNotificationPermissionIfNeeded()
         }
 
         save.isEnabled = input.text.toString().trim().isNotEmpty()
@@ -1014,7 +1079,7 @@ class MainActivity : Activity() {
         }
 
         input.requestFocus()
-        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        dialog.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_PAN)
         dialog.show()
         dialog.window?.setLayout(
             WindowManager.LayoutParams.MATCH_PARENT,

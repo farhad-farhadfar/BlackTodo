@@ -22,8 +22,8 @@
 
             <com.blacktodo.ProgressRingView
                 android:id="@+id/progress_ring"
-                android:layout_width="48dp"
-                android:layout_height="48dp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
                 android:layout_marginEnd="10dp" />
 
             <LinearLayout
@@ -57,7 +57,8 @@
                 android:layout_height="40dp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/search_description"
-                android:src="@drawable/ic_search" />
+                android:src="@drawable/ic_search"
+                android:tint="@color/text_secondary" />
 
             <ImageButton
                 android:id="@+id/theme_toggle"
@@ -66,7 +67,7 @@
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/theme_description"
                 android:src="@drawable/ic_moon"
-                android:tint="@color/text_primary" />
+                android:tint="@color/text_secondary" />
 
             <ImageButton
                 android:id="@+id/menu_button"
@@ -74,7 +75,8 @@
                 android:layout_height="40dp"
                 android:background="?android:attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/menu_description"
-                android:src="@drawable/ic_more" />
+                android:src="@drawable/ic_more"
+                android:tint="@color/text_secondary" />
         </LinearLayout>
 
         <LinearLayout
@@ -284,8 +286,8 @@
         android:layout_height="56dp"
         android:layout_gravity="bottom|end"
         android:layout_margin="24dp"
-        android:background="@drawable/glass_fab"
+        android:background="@drawable/fab_solid"
         android:contentDescription="@string/new_task"
         android:src="@drawable/ic_add"
-        android:tint="@color/text_primary" />
+        android:tint="@color/on_accent" />
 </FrameLayout>

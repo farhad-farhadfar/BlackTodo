@@ -13,7 +13,7 @@ import android.view.animation.DecelerateInterpolator
 class ProgressRingView(context: Context, attrs: AttributeSet?) : View(context, attrs) {
 
     private val density = resources.displayMetrics.density
-    private val stroke = 3.2f * density
+    private val stroke = 2.6f * density
     private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeWidth = stroke
@@ -51,7 +51,7 @@ class ProgressRingView(context: Context, attrs: AttributeSet?) : View(context, a
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        val size = (48f * density).toInt()
+        val size = (44f * density).toInt()
         setMeasuredDimension(resolveSize(size, widthMeasureSpec), resolveSize(size, heightMeasureSpec))
     }
 
